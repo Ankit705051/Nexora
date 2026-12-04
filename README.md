@@ -103,15 +103,124 @@ Nexora/
 
 **Services Architecture**
 
-![Nexora Services Architecture](service_Achitecture.png)
+```mermaid
+graph TB
+    subgraph Clients["Client Applications"]
+        AppA["Web App A"]
+        AppB["Mobile App B"]
+        Admin["Admin Panel"]
+    end
 
-**Notification UML class Daigram**
+    subgraph Nexora["Nexora Platform"]
+        API["REST API<br/>(Express.js)"]
+        Auth["Auth Middleware<br/>(JWT + RBAC)"]
+        Val["Validation<br/>(Zod)"]
+        NS["Notification Service"]
+        TS["Template Service"]
+        PS["Preference Service"]
+        QS["Queue Service<br/>(BullMQ)"]
+        W1["Email Worker"]
+        W2["SMS Worker"]
+        W3["WhatsApp Worker"]
+        W4["Push Worker"]
+    end
 
-![Nexora Notification Flow](notification.png)
+    subgraph Infra["Infrastructure"]
+        Redis[("Redis<br/>Queue + Cache")]
+        PG[("PostgreSQL<br/>(Prisma ORM)")]
+    end
+
+    subgraph Providers["External Providers"]
+        SendGrid["SendGrid / SES"]
+        Twilio["Twilio"]
+        Meta["WhatsApp Business API"]
+        FCM["Firebase FCM"]
+    end
+
+    AppA --> API
+    AppB --> API
+    Admin --> API
+    API --> Auth --> Val --> NS
+    NS --> TS
+    NS --> PS
+    NS --> PG
+    NS --> QS --> Redis
+    QS --> W1 & W2 & W3 & W4
+    W1 --> SendGrid
+    W2 --> Twilio
+    W3 --> Meta
+    W4 --> FCM
+    W1 & W2 & W3 & W4 --> PG
+```
+
+**Notification UML Diagram**
+
+```mermaid
+sequenceDiagram
+    participant App as Client Application
+    participant API as Nexora API
+    participant Svc as Notification Service
+    participant DB as PostgreSQL
+    participant Q as BullMQ / Redis
+    participant W as Channel Worker
+    participant P as Provider (Email/SMS/etc.)
+
+    App->>API: POST /notifications (payload + channel)
+    API->>API: Authenticate & validate (JWT, Zod)
+    API->>Svc: Create notification request
+    Svc->>DB: Check user preferences
+    Svc->>Svc: Render template with variables
+    Svc->>DB: Save notification (status: QUEUED)
+    Svc->>Q: Enqueue job
+    Q->>W: Dispatch job to channel worker
+    W->>P: Send notification via provider adapter
+    alt Success
+        P-->>W: Delivered
+        W->>DB: Update status (DELIVERED)
+    else Failure
+        P-->>W: Error
+        W->>Q: Retry with exponential backoff
+        Note over Q,W: After max retries → Dead Letter Queue
+    end
+    API-->>App: 202 Accepted + notification ID
+```
 
 **Notification Workflow**
 
-![Nexora Notification Workflow](notficationworkFlow.png)
+```mermaid
+flowchart LR
+    A["Submit Notification<br/>(API Request)"] --> B{"Validate<br/>Request"}
+    B -- Invalid --> C["Return 400 Error"]
+    B -- Valid --> D["Authenticate<br/>& Authorize"]
+    D --> E["Load Template<br/>& Preferences"]
+    E --> F{"User opted in<br/>for channel?"}
+    F -- No --> G["Mark SKIPPED"]
+    F -- Yes --> H["Render Template<br/>with Variables"]
+    H --> I["Persist Notification<br/>(QUEUED)"]
+    I --> J["Enqueue Job<br/>(BullMQ)"]
+    J --> K["Worker Picks Job"]
+    K --> L{"Select Channel<br/>Sender (Factory)"}
+    L --> M["Send via Provider<br/>(Adapter)"]
+    M --> N{"Delivery<br/>Result"}
+    N -- Success --> O["Status: DELIVERED"]
+    N -- Failure --> P{"Retries<br/>remaining?"}
+    P -- Yes --> Q["Exponential Backoff<br/>→ Re-queue"]
+    Q --> K
+    P -- No --> R["Status: FAILED<br/>→ Dead Letter Queue"]
+```
+
+---
+
+## 🧩 Design Patterns
+
+Nexora is designed around reusable software design principles and design patterns.
+
+| Design Pattern | Purpose |
+|---|---|
+| Observer | React to application events |
+| Factory | Create notification senders |
+| Strategy | Support different notification channels |
+| Adapter | Integrate external notification providers |
 
 ---
 
