@@ -1,0 +1,13 @@
+import type { JwtPayload } from "jsonwebtoken";
+import type { JwtUser } from "./auth.type.ts";
+
+declare global {
+  namespace Express {
+    interface Request {
+      requestId: string;
+      user?: string | JwtPayload | JwtUser;
+    }
+  }
+}
+
+export {};

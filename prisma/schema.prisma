@@ -1,0 +1,196 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String   @id @default(uuid())
+  email               String   @unique
+  name                String?
+  phoneNumber         String?
+  whatsappNumber      String?
+  location            String?
+  isActive            Boolean  @default(true)
+  password            String
+
+  resetPasswordToken  String?
+  resetPasswordExpire DateTime?
+  verificationToken   String?
+  verificationExpire  DateTime?
+  verified            Boolean  @default(false)
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  preferences         UserNotificationPreference[]
+  notifications       Notification[]
+}
+
+
+model Admin {
+  id        String    @id @default(uuid())
+  name      String?
+  email     String    @unique
+  password  String
+  role      AdminRole @default(NOTIFICATION_ADMIN)
+  isActive  Boolean   @default(true)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdTemplates NotificationTemplate[]
+}
+
+model Notification {
+  id          String             @id @default(uuid())
+  userId      String
+  templateId  String
+  eventId     String
+
+  channel     NotificationChannel
+  status      NotificationStatus @default(PENDING)
+
+  retryCount  Int                @default(0)
+  maxRetries  Int                @default(3)
+
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  sentAt      DateTime?
+  nextRetry   DateTime?
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  template    NotificationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  event       NotificationEvent  @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  attempts    NotificationAttempt[]
+
+  @@index([userId, createdAt])
+  @@index([status, nextRetry])
+  @@index([eventId, channel])
+}
+
+model NotificationAttempt {
+  id               String             @id @default(uuid())
+  notificationId   String
+
+  message          String
+  status           NotificationStatus @default(PENDING)
+  errorMessage     String?
+
+  attemptNumber    Int
+  providerResponse Json?
+
+  createdAt        DateTime           @default(now())
+  completedAt      DateTime?
+
+  notification     Notification       @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, attemptNumber])
+}
+model NotificationTemplate {
+  id                String              @id @default(uuid())
+  eventId           String
+  eventType         EventType
+  channel           NotificationChannel
+  subject           String?
+  body              String
+  locale            String              @default("en")
+  active            Boolean             @default(true)
+
+  createdByAdminId  String
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  event             NotificationEvent   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  createdByAdmin    Admin               @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  notifications     Notification[]
+
+  @@index([eventId, channel, locale])
+}
+
+model UserNotificationPreference {
+  id        String              @id @default(uuid())
+  userId    String
+  eventId   String
+  channel   NotificationChannel
+  enabled   Boolean             @default(true)
+
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     NotificationEvent   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId, channel])
+}
+
+model ChannelConfig {
+  id           String              @id @default(uuid())
+  channel      NotificationChannel @unique
+  enabled      Boolean             @default(true)
+  providerName Provider
+
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+}
+model NotificationEvent {
+  id          String    @id @default(uuid())
+  eventType   EventType @unique
+  description String?
+  isMandatory Boolean   @default(false)
+  active      Boolean   @default(true)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  templates   NotificationTemplate[]
+  preferences UserNotificationPreference[]
+  notifications Notification[]
+}
+enum AdminRole {
+  SUPER_ADMIN
+  NOTIFICATION_ADMIN
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  SMS
+  PUSH
+  EMAIL
+  WHATSAPP
+}
+
+enum EventType {
+  EMAIL_VERIFICATION
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  ORDER_PLACED
+  ORDER_SHIPPED
+  OFFER
+  SUBSCRIPTION
+}
+
+enum Provider {
+  AWS_SNS
+  AWS_SES
+  TWILIO
+  SENDGRID
+  FIREBASE
+  META_WHATSAPP
+}
