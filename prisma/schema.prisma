@@ -16,7 +16,9 @@ model User {
   id                  String   @id @default(uuid())
   email               String   @unique
   name                String?
+  phoneCountryCode    String?
   phoneNumber         String?
+   whatsAppCountryCode String?
   whatsappNumber      String?
   location            String?
   isActive            Boolean  @default(true)
