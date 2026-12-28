@@ -1,5 +1,7 @@
 import nodemailer from "nodemailer";
 
+import type { EmailPayload } from "../interfaces/iEmailPayload.js";
+
 import "dotenv/config";
 
 const mailConfigured=():boolean=>Boolean(
@@ -20,15 +22,11 @@ const createTransporter=()=>nodemailer.createTransport({
 
 const baseUri = (): string => process.env.BASE_URI || process.env.FRONTEND_URL || "http://localhost:3001";
 
-const sendMail=async(options:{
-    to:string;
-    subject:string,
-    html:string,
-}):Promise<boolean>=>{
+export const sendMail=async(options:EmailPayload):Promise<boolean>=>{
    if(!mailConfigured()){
     console.warn(`MAIL_* env vars not configured ; skipping email:${options.subject}`);
+    return false;
    }
-   return false;
    try{
     const transporter=createTransporter();
     await transporter.sendMail({
