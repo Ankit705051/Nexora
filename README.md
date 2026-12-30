@@ -261,10 +261,3 @@ Instead of implementing notification logic separately in every application, deve
 ---
 
 *Built with TypeScript, Node.js, and a focus on scalable backend architecture.*
-
-
-**Ankit Kumar Pandey**
-
----
-
-*Built with TypeScript, Node.js, and a focus on scalable backend architecture.*

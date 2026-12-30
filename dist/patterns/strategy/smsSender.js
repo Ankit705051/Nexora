@@ -1,0 +1,29 @@
+import { SmsProviderFactory } from "../factory/smsProviderFactory.js";
+export class SmsStrategy {
+    provider;
+    publisher;
+    constructor(provider = SmsProviderFactory.create(), publisher) {
+        this.provider = provider;
+        this.publisher = publisher;
+    }
+    async send(data) {
+        try {
+            await this.provider.send(data);
+            await this.publisher?.publish({
+                channel: "SMS",
+                success: true,
+                timestamp: new Date(),
+            });
+        }
+        catch (error) {
+            await this.publisher?.publish({
+                channel: "SMS",
+                success: false,
+                error: error instanceof Error ? error.message : String(error),
+                timestamp: new Date(),
+            });
+            throw error;
+        }
+    }
+}
+//# sourceMappingURL=smsSender.js.map
